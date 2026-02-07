@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Food Ordering System</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="page">
+    <header class="hero">
+      <h1>🍽️ Restaurant Menu</h1>
+      <p class="lead">Click <strong>Start Order</strong> to begin. Use the buttons to choose between <em>biryani</em> or <em>pizza</em>, then type and size.</p>
+      <button id="startBtn" class="btn">Start Order</button>
+    </header>
+
+    <main class="content hidden" id="orderUI">
+      <section class="info">
+        <h2>Choose Your Meal</h2>
+        <div class="choice-group">
+          <p class="muted">1. Food</p>
+          <div class="choices" id="itemChoices">
+            <button class="btn choice" data-value="biryani">🍛 Biryani</button>
+            <button class="btn choice" data-value="pizza">🍕 Pizza</button>
+          </div>
+
+          <p class="muted">2. Type</p>
+          <div class="choices" id="typeChoices">
+            <button class="btn choice" data-value="chicken">Chicken</button>
+            <button class="btn choice" data-value="beef">Beef</button>
+          </div>
+
+          <p class="muted">3. Size</p>
+          <div class="choices" id="sizeChoices">
+            <button class="btn choice" data-value="small">Small</button>
+            <button class="btn choice" data-value="medium">Medium</button>
+            <button class="btn choice" data-value="large">Large</button>
+          </div>
+
+          <div style="margin-top:12px;text-align:center;">
+            <button id="placeOrder" class="btn" disabled>Place Order</button>
+          </div>
+
+          <p id="status" class="muted" style="margin-top:12px;">No selection yet.</p>
+        </div>
+      </section>
+
+      <div id="drinksContainer" class="hidden">
+        <p class="muted">Cold Drinks</p>
+        <div class="choices" id="drinkChoices">
+          <button class="btn choice" data-value="cola">Cola</button>
+          <button class="btn choice" data-value="sprite">Sprite</button>
+          <button class="btn choice" data-value="mango">Mango Shake</button>
+          <button class="btn choice" data-value="lassi">Lassi</button>
+        </div>
+      </div>
+
+      <p class="muted">Extra Toppings</p>
+      <div class="choices" id="toppingChoices">
+        <button class="btn choice multi" data-value="cheese">Extra Cheese</button>
+        <button class="btn choice multi" data-value="jalapenos">Jalapenos</button>
+        <button class="btn choice multi" data-value="extra-chicken">Extra Chicken</button>
+        <button class="btn choice multi" data-value="raita">Raita</button>
+      </div>
+
+      <aside class="event" id="eventBanner">Today the chef surprised a table with free dessert.</aside>
+      <section class="preview">
+        <h3>Order preview</h3>
+        <p id="preview">—</p>
+        <div class="bill" id="bill">
+          <div id="billDetails"></div>
+          <div id="total" class="total">Total: $0.00</div>
+        </div>
+        <div id="orderToast" class="order-toast hidden"></div>
+      </section>
+    </main>
+
+    <footer class="footer">Made with ❤️</footer>
+  </div>
+
+  <script>
+    const startBtn = document.getElementById('startBtn');
+    const orderUI = document.getElementById('orderUI');
+    const placeOrderBtn = document.getElementById('placeOrder');
+    const status = document.getElementById('status');
+    const preview = document.getElementById('preview');
+    const drinksContainer = document.getElementById('drinksContainer');
+    const billDetails = document.getElementById('billDetails');
+    const totalEl = document.getElementById('total');
+    const orderToast = document.getElementById('orderToast');
+    let selections = { item: null, type: null, size: null, drink: null, toppings: [] };
+
+    const prices = {
+      biryani: { small: 6, medium: 9, large: 13 },
+      pizza: { small: 7, medium: 11, large: 15 },
+      drinks: { cola: 1.5, sprite: 1.5, mango: 2.5, lassi: 2.0 },
+      toppings: { cheese: 0.75, jalapenos: 0.5, 'extra-chicken': 2.0, raita: 0.5 }
+    };
+
+    startBtn.addEventListener('click', () => {
+      startBtn.disabled = true;
+      orderUI.classList.remove('hidden');
+    });
+
+    function hookupChoices(containerId, key, multi) {
+      const container = document.getElementById(containerId);
+      container.addEventListener('click', (e) => {
+        const btn = e.target.closest('button.choice');
+        if (!btn) return;
+        if (multi) {
+          btn.classList.toggle('selected');
+          const val = btn.dataset.value;
+          const idx = selections[key].indexOf(val);
+          if (idx === -1) selections[key].push(val);
+          else selections[key].splice(idx, 1);
+        } else {
+          Array.from(container.querySelectorAll('button.choice')).forEach(b => b.classList.remove('selected'));
+          btn.classList.add('selected');
+          selections[key] = btn.dataset.value;
+        }
+        updateState();
+      });
+    }
+
+    hookupChoices('itemChoices', 'item', false);
+    hookupChoices('typeChoices', 'type', false);
+    hookupChoices('sizeChoices', 'size', false);
+    hookupChoices('drinkChoices', 'drink', false);
+    hookupChoices('toppingChoices', 'toppings', true);
+
+    function updateState() {
+      if (selections.item === 'biryani') {
+        drinksContainer.classList.remove('hidden');
+      } else {
+        drinksContainer.classList.add('hidden');
+        selections.drink = null;
+        Array.from(document.querySelectorAll('#drinkChoices button.choice')).forEach(b => b.classList.remove('selected'));
+      }
+      preview.textContent = (selections.size || '—') + ' ' + (selections.type || '—') + ' ' + (selections.item || '—');
+      const toppingText = selections.toppings.length ? ' + ' + selections.toppings.join(', ') : '';
+      if (selections.drink && selections.item === 'biryani') preview.textContent += ' with ' + selections.drink + toppingText;
+      else preview.textContent += toppingText;
+      status.textContent = selections.item ? 'Selected: ' + selections.item : 'No selection yet.';
+      placeOrderBtn.disabled = !(selections.item && selections.type && selections.size);
+      updateBill();
+    }
+
+    function formatPrice(n){return n.toFixed(2);}
+    function updateBill(){
+      if (!billDetails || !totalEl) return;
+      let base = 0;
+      if (selections.item && selections.size && prices[selections.item]) base = prices[selections.item][selections.size] || 0;
+      let toppingsTotal = selections.toppings.reduce((s,v) => s + (prices.toppings[v]||0), 0);
+      let drinkPrice = selections.drink && selections.item === 'biryani' ? (prices.drinks[selections.drink]||0) : 0;
+      let total = base + toppingsTotal + drinkPrice;
+      billDetails.innerHTML = '';
+      if (selections.item && selections.size) billDetails.innerHTML += `<div class="line">${selections.size} ${selections.item}: $${formatPrice(base)}</div>`;
+      if (selections.drink && selections.item === 'biryani') billDetails.innerHTML += `<div class="line">Drink (${selections.drink}): $${formatPrice(drinkPrice)}</div>`;
+      if (selections.toppings.length) selections.toppings.forEach(t => billDetails.innerHTML += `<div class="line">Topping (${t}): $${formatPrice(prices.toppings[t]||0)}</div>`);
+      totalEl.textContent = 'Total: $' + formatPrice(total);
+    }
+
+    placeOrderBtn.addEventListener('click', () => {
+      const queue = [selections.item, selections.type, selections.size];
+      const originalPrompt = window.prompt;
+      window.prompt = function () { const v = queue.shift(); return (typeof v === 'string') ? v : ''; };
+      const s = document.createElement('script');
+      s.src = 'index.js';
+      s.defer = true;
+      document.body.appendChild(s);
+      setTimeout(() => { window.prompt = originalPrompt; }, 500);
+      placeOrderBtn.disabled = true;
+      status.textContent = 'Order placed — check alerts/console.';
+      updateBill();
+      const totalText = totalEl.textContent;
+      const toast = document.getElementById('orderToast');
+      const toppingsText = selections.toppings.length ? ('Toppings: ' + selections.toppings.join(', ') + '.') : '';
+      const drinkText = selections.drink && selections.item === 'biryani' ? (' Drink: ' + selections.drink + '.') : '';
+      toast.textContent = `Order confirmed. ${preview.textContent}. ${toppingsText} ${drinkText} ${totalText}`;
+      toast.classList.remove('hidden');
+      setTimeout(() => { toast.classList.add('hidden'); }, 6000);
+    });
+  </script>
+</body>
+</html>
